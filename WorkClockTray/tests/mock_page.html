@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Mock Clock</title></head>
+<body>
+  <div id="login-panel">
+    <input id="user" type="text" />
+    <input id="pass" type="password" />
+    <button id="login-btn" onclick="doLogin()">Login</button>
+  </div>
+
+  <div id="clock-panel" style="display:none">
+    <button id="clock-in-btn" onclick="setStatus('Clocked IN')">Clock In</button>
+    <button id="clock-out-btn" onclick="setStatus('Clocked OUT')">Clock Out</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    function doLogin() {
+      var u = document.getElementById('user').value;
+      var p = document.getElementById('pass').value;
+      if (u && p) {
+        document.getElementById('login-panel').style.display = 'none';
+        document.getElementById('clock-panel').style.display = 'block';
+      }
+    }
+    function setStatus(text) {
+      document.getElementById('status').textContent = text;
+    }
+  </script>
+</body>
+</html>
