@@ -103,17 +103,20 @@ class WorkClockApp:
         logger.info("Reminder scheduled in %.0f seconds", max(0, delay))
 
     def _on_reminder(self):
-        hours = self.cfg.work_duration_minutes // 60
+        cfg = self.cfg
+        hours, mins = divmod(cfg.work_duration_minutes, 60)
+        worked = f"{hours}h{mins:02d}m" if mins else f"{hours}h"
         notify(
             "Work Clock",
-            f"Time to clock out (worked {hours}h)",
-            buttons=[f"Snooze {self.cfg.snooze_minutes}m"],
+            f"Time to clock out (worked {worked})",
+            buttons=[f"Snooze {cfg.snooze_minutes}m"],
             on_click=self._snooze,
         )
 
     def _snooze(self, *_args):
-        self.reminder.schedule(self.cfg.snooze_minutes * 60)
-        logger.info("Reminder snoozed for %d minutes", self.cfg.snooze_minutes)
+        cfg = self.cfg
+        self.reminder.schedule(cfg.snooze_minutes * 60)
+        logger.info("Reminder snoozed for %d minutes", cfg.snooze_minutes)
 
     def _open_settings(self, _icon, _item):
         if sys.platform.startswith("win"):
@@ -124,7 +127,7 @@ class WorkClockApp:
     def _restore_reminder_on_start(self):
         """If still clocked in from a previous session, restore the reminder."""
         last = read_last_event(HISTORY_PATH)
-        if last and current_state(HISTORY_PATH) == "IN":
+        if last and last.action == "IN" and last.status == "success":
             self._schedule_reminder(last.timestamp)
 
     def _quit(self, _icon, _item):
