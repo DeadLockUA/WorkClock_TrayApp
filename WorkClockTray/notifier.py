@@ -9,7 +9,7 @@ def _backend(title: str, message: str, buttons, on_click) -> None:
     from win11toast import toast
 
     kwargs = {}
-    if buttons:
+    if buttons is not None:
         kwargs["buttons"] = list(buttons)
     if on_click is not None:
         kwargs["on_click"] = on_click
