@@ -1,0 +1,87 @@
+# Work Clock Tray
+
+Windows tray app that clocks you in/out on the Softworks Clockwise ESS page,
+keeps a local history, and reminds you to clock out.
+
+## How the real page works
+
+The page uses a **single "Time Tracking" toggle button** whose colour shows your
+current state — **red = clocked out, green = clocked in**. Clicking it toggles
+the state and shows a dialog you dismiss with **OK**.
+
+The app reads the button colour first, so "Clock In" only acts when you're
+actually out (and "Clock Out" only when you're in). If you're already in the
+requested state it does nothing and just tells you so — it can't accidentally
+toggle you the wrong way.
+
+> **Note on reliability:** the page sets the button colour asynchronously after
+> login. The app waits for the page to settle and re-reads the colour before
+> acting. In the rare case it still misreads, it will *report a failure* after a
+> wrong toggle rather than silently succeed — if you ever see a failure toast,
+> check your state on the page.
+
+## Setup
+
+```powershell
+cd WorkClockTray
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+```
+
+## Configure
+
+On first run a `config.json` is created. Edit it (or use the tray **Settings**
+item) and set your `username` and `password`.
+
+> Credentials are stored in **plain text** in `config.json` (git-ignored).
+> Anyone with read access to the file can read your password.
+
+| Key | Meaning | Default |
+|-----|---------|---------|
+| `url` | Softworks ESS URL | (preset) |
+| `username` / `password` | Your login | empty |
+| `work_duration_minutes` | Work day length | 480 |
+| `reminder_lead_minutes` | Fire reminder this many minutes early | 0 |
+| `snooze_minutes` | Snooze length | 10 |
+| `headless` | Hide the browser | true |
+
+## Run
+
+```powershell
+.venv\Scripts\python.exe tray_app.py
+```
+
+Tray menu: **Clock In**, **Clock Out**, **Status**, **Settings**, **Quit**.
+
+- **Clock In / Clock Out** — logs in headlessly and toggles only if needed; shows
+  a toast with the result. A successful clock-in starts the clock-out reminder.
+- **Status** — shows whether you're clocked in (and since when) from local history.
+- **Settings** — opens `config.json`.
+
+## Recalibrating selectors
+
+Selectors for the real page live in `clock_client.py` (`SELECTORS`). If the page
+changes, recapture them with the recorder:
+
+```powershell
+.venv\Scripts\python.exe -m playwright codegen "https://hosted.softworks.com/luxoft/SwFed/Clockwise/Ess.htm"
+```
+
+To debug a single action with a **visible** browser (saves a screenshot to
+`screenshots/` on failure):
+
+```powershell
+.venv\Scripts\python.exe -c "from pathlib import Path; from config import load_config; from clock_client import perform_clock; print(perform_clock(load_config(Path('config.json')), 'IN', debug=True))"
+```
+
+## Tests
+
+```powershell
+.venv\Scripts\python.exe -m pytest -v
+```
+
+The `clock_client` tests drive a local mock page (`tests/mock_page.html`) that
+mimics the toggle button + colour + OK dialog, so the automation logic is tested
+without contacting the corporate server.
