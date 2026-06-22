@@ -59,6 +59,7 @@ def test_scheduler_schedules_and_fires():
 
     created[-1].fire()
     assert fired == [True]
+    assert sched.is_active is False
 
 
 def test_negative_delay_clamped_to_zero():
