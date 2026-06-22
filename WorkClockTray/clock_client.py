@@ -53,8 +53,9 @@ def perform_clock(
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
-        page = browser.new_page()
+        page = None
         try:
+            page = browser.new_page()
             page.goto(cfg.url)
 
             # Log in.
@@ -86,7 +87,7 @@ def perform_clock(
 
 def _fail(page, action: str, detail: str, debug: bool) -> ClockResult:
     """Build a failure result, saving a screenshot when in debug mode."""
-    if debug:
+    if debug and page is not None:
         try:
             screenshots = Path("screenshots")
             screenshots.mkdir(exist_ok=True)

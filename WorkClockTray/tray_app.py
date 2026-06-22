@@ -53,6 +53,7 @@ def _make_icon_image() -> Image.Image:
 class WorkClockApp:
     def __init__(self):
         self.cfg = load_config(CONFIG_PATH)
+        self._busy = threading.Lock()
         self.reminder = ReminderScheduler(on_fire=self._on_reminder)
         self.icon = pystray.Icon("WorkClock", _make_icon_image(), "Work Clock")
         self.icon.menu = pystray.Menu(
@@ -77,22 +78,30 @@ class WorkClockApp:
         threading.Thread(target=self._do_clock, args=("OUT",), daemon=True).start()
 
     def _do_clock(self, action: str):
-        self.cfg = load_config(CONFIG_PATH)  # pick up edits
-        result = perform_clock(self.cfg, action)
-        if not result.success:
-            notify("Work Clock", f"Clock-{action} failed: {result.detail}")
-            logger.error("Clock-%s failed: %s", action, result.detail)
+        if not self._busy.acquire(blocking=False):
+            notify("Work Clock", "A clock action is already in progress")
             return
+        try:
+            # self.cfg may be read concurrently by the reminder Timer thread;
+            # single-writer atomic rebind is safe enough for a single-user tray app.
+            self.cfg = load_config(CONFIG_PATH)  # pick up edits
+            result = perform_clock(self.cfg, action)
+            if not result.success:
+                notify("Work Clock", f"Clock-{action} failed: {result.detail}")
+                logger.error("Clock-%s failed: %s", action, result.detail)
+                return
 
-        now = datetime.now()
-        append_event(HISTORY_PATH, ClockEvent(now, action, "success"))
-        notify("Work Clock", f"Clocked {action} at {now.strftime('%H:%M')}")
-        logger.info("Clock-%s success at %s", action, now.isoformat())
+            now = datetime.now()
+            append_event(HISTORY_PATH, ClockEvent(now, action, "success"))
+            notify("Work Clock", f"Clocked {action} at {now.strftime('%H:%M')}")
+            logger.info("Clock-%s success at %s", action, now.isoformat())
 
-        if action == "IN":
-            self._schedule_reminder(now)
-        else:
-            self.reminder.cancel()
+            if action == "IN":
+                self._schedule_reminder(now)
+            else:
+                self.reminder.cancel()
+        finally:
+            self._busy.release()
 
     def _schedule_reminder(self, clock_in: datetime):
         delay = compute_delay_seconds(
