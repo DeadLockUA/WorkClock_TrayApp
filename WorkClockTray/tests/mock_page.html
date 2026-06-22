@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><title>Mock Clock</title></head>
+<head><meta charset="utf-8"><title>Mock Time Tracking</title></head>
 <body>
   <div id="login-panel">
     <input id="user" type="text" />
@@ -9,22 +9,48 @@
   </div>
 
   <div id="clock-panel" style="display:none">
-    <button id="clock-in-btn" onclick="setStatus('Clocked IN')">Clock In</button>
-    <button id="clock-out-btn" onclick="setStatus('Clocked OUT')">Clock Out</button>
-    <div id="status"></div>
+    <!-- Single toggle button; background colour encodes state:
+         red = clocked OUT, green = clocked IN. -->
+    <button id="tt-btn" onclick="toggle()">Time Tracking 16:23</button>
+
+    <div id="dialog" style="display:none">
+      <span id="dialog-text"></span>
+      <button id="ok-btn" onclick="closeDialog()">OK</button>
+    </div>
   </div>
 
   <script>
+    var RED = "rgb(220, 0, 0)";
+    var GREEN = "rgb(0, 160, 0)";
+
+    function applyState(stateIn) {
+      var btn = document.getElementById('tt-btn');
+      btn.style.backgroundColor = stateIn ? GREEN : RED;
+      btn.dataset.in = stateIn ? "1" : "0";
+    }
+
     function doLogin() {
       var u = document.getElementById('user').value;
       var p = document.getElementById('pass').value;
       if (u && p) {
         document.getElementById('login-panel').style.display = 'none';
         document.getElementById('clock-panel').style.display = 'block';
+        // Initial state from the URL hash: #in -> green (IN), otherwise red (OUT).
+        applyState(location.hash === '#in');
       }
     }
-    function setStatus(text) {
-      document.getElementById('status').textContent = text;
+
+    function toggle() {
+      var btn = document.getElementById('tt-btn');
+      var nowIn = btn.dataset.in !== "1";  // flip current state
+      applyState(nowIn);
+      document.getElementById('dialog-text').textContent =
+        nowIn ? "You clocked in at 16:23" : "You clocked out at 16:23";
+      document.getElementById('dialog').style.display = 'block';
+    }
+
+    function closeDialog() {
+      document.getElementById('dialog').style.display = 'none';
     }
   </script>
 </body>

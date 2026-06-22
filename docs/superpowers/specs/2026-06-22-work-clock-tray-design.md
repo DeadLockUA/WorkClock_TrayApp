@@ -1,7 +1,42 @@
 # Work Clock Tray — Design
 
 **Date:** 2026-06-22
-**Status:** Approved (brainstorming)
+**Status:** Approved (brainstorming); updated after live calibration (see "Calibration findings")
+
+## Calibration findings (2026-06-22) — real page model
+
+Live `playwright codegen` against the authenticated page revealed the real
+interaction, which differs from the original separate-buttons assumption. This
+section supersedes the clock-flow description further below where they differ.
+
+- **Login:** the ESS URL redirects to an IdentityServer sign-in page with
+  Username / Password fields and a **Sign In** button. Username+password only
+  (no SSO/2FA). Selectors captured.
+- **Single toggle button:** clocking uses ONE button labelled "Time Tracking
+  HH:MM". Its **background colour is the state**: red (`rgb(178,34,34)`) =
+  currently clocked OUT, green (`rgb(34,139,34)`) = currently clocked IN.
+  Clicking it toggles the state; the server decides in vs out.
+- **Result dialog:** after clicking, a dialog reports "You clocked in/out at
+  HH:MM" and is dismissed with **OK**.
+- **Async state load:** the button colour is set asynchronously after login; an
+  immediate read can catch a stale default and misdetect the state. This caused
+  a real misfire during calibration (a second clock-in toggled despite already
+  being in). **Mitigation:** `clock_client` waits for network idle and requires
+  the classified colour to repeat on consecutive reads before trusting it
+  (`_read_state_settled`).
+
+**Resulting safe flow** (`perform_clock(action)`): log in → wait for the Time
+Tracking button → settled-read the colour to learn current state → if the
+requested state already holds, return a no-op (`changed=False`, no history, no
+reminder change) → otherwise click, dismiss the OK dialog, settled-read again to
+confirm the new state. `ClockResult` gains a `changed` flag. The tray keeps
+separate Clock In / Clock Out items, each safe because it only toggles when the
+opposite state holds.
+
+**Residual risk:** if the settled read is still wrong (async window longer than
+the stabilisation budget), the app could toggle the wrong way; the post-toggle
+confirmation then reports failure rather than silently succeeding. Documented in
+the README.
 
 ## Purpose
 

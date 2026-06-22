@@ -91,6 +91,12 @@ class WorkClockApp:
                 logger.error("Clock-%s failed: %s", action, result.detail)
                 return
 
+            if not result.changed:
+                # Already in the requested state; nothing toggled, nothing logged.
+                notify("Work Clock", result.detail)
+                logger.info("Clock-%s no-op: %s", action, result.detail)
+                return
+
             now = datetime.now()
             append_event(HISTORY_PATH, ClockEvent(now, action, "success"))
             notify("Work Clock", f"Clocked {action} at {now.strftime('%H:%M')}")
