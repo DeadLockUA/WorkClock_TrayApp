@@ -67,7 +67,10 @@ def perform_clock(
                 return _fail(page, action, "Login failed: post-login element not found", debug)
 
             # Clock action.
-            page.click(clock_sel, timeout=_ACTION_TIMEOUT_MS)
+            try:
+                page.click(clock_sel, timeout=_ACTION_TIMEOUT_MS)
+            except PlaywrightTimeoutError:
+                return _fail(page, action, f"Clock-{action} button not found", debug)
             try:
                 page.wait_for_selector(confirm_sel, timeout=_ACTION_TIMEOUT_MS)
             except PlaywrightTimeoutError:

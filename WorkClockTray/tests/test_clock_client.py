@@ -30,8 +30,8 @@ def _mock_cfg() -> AppConfig:
     )
 
 
-@pytest.mark.parametrize("action,detail_text", [("IN", "Clocked IN"), ("OUT", "Clocked OUT")])
-def test_perform_clock_success(action, detail_text):
+@pytest.mark.parametrize("action", ["IN", "OUT"])
+def test_perform_clock_success(action):
     result = perform_clock(_mock_cfg(), action, selectors=MOCK_SELECTORS)
     assert isinstance(result, ClockResult)
     assert result.success is True
