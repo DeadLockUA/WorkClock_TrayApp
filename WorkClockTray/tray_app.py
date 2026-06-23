@@ -17,7 +17,7 @@ import pystray
 from config import load_config
 from history import append_event, current_state, read_last_event, ClockEvent
 from reminder import compute_delay_seconds, ReminderScheduler
-from clock_client import perform_clock, read_status, ClockStatus
+from clock_client import perform_toggle, read_status, ClockStatus
 from notifier import notify
 from status_sync import reconcile
 
@@ -51,6 +51,11 @@ def status_text_from_status(status) -> str | None:
     return None
 
 
+def toggle_label(state) -> str:
+    """Label for the single toggle item: shows the action a click will perform."""
+    return "Clock Out" if state == "IN" else "Clock In"
+
+
 def _make_icon_image() -> Image.Image:
     """Generate a simple clock-like tray icon (no external asset needed)."""
     img = Image.new("RGB", (64, 64), (33, 87, 156))
@@ -72,8 +77,7 @@ class WorkClockApp:
         self.reminder = ReminderScheduler(on_fire=self._on_reminder)
         self.icon = pystray.Icon("WorkClock", _make_icon_image(), "Work Clock")
         self.icon.menu = pystray.Menu(
-            pystray.MenuItem("Clock In", self._clock_in_clicked),
-            pystray.MenuItem("Clock Out", self._clock_out_clicked),
+            pystray.MenuItem(self._toggle_menu_label, self._toggle_clicked),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(self._status_label, None, enabled=False),
             pystray.MenuItem("Settings", self._open_settings),
@@ -89,13 +93,17 @@ class WorkClockApp:
         state = current_state(HISTORY_PATH)
         return build_status_text(state, last.timestamp if last else None)
 
-    def _clock_in_clicked(self, _icon, _item):
-        threading.Thread(target=self._do_clock, args=("IN",), daemon=True).start()
+    def _toggle_menu_label(self, _item) -> str:
+        if self._last_status and self._last_status.success and self._last_status.state:
+            state = self._last_status.state
+        else:
+            state = current_state(HISTORY_PATH)
+        return toggle_label(state)
 
-    def _clock_out_clicked(self, _icon, _item):
-        threading.Thread(target=self._do_clock, args=("OUT",), daemon=True).start()
+    def _toggle_clicked(self, _icon, _item):
+        threading.Thread(target=self._do_toggle, daemon=True).start()
 
-    def _do_clock(self, action: str):
+    def _do_toggle(self):
         if not self._busy.acquire(blocking=False):
             notify("Work Clock", "A clock action is already in progress")
             return
@@ -103,25 +111,21 @@ class WorkClockApp:
             # self.cfg may be read concurrently by the reminder Timer thread;
             # single-writer atomic rebind is safe enough for a single-user tray app.
             self.cfg = load_config(CONFIG_PATH)  # pick up edits
-            result = perform_clock(self.cfg, action)
+            result = perform_toggle(self.cfg)
             if not result.success:
-                notify("Work Clock", f"Clock-{action} failed: {result.detail}")
-                logger.error("Clock-%s failed: %s", action, result.detail)
-                return
-
-            if not result.changed:
-                # Already in the requested state; nothing toggled, nothing logged.
-                notify("Work Clock", result.detail)
-                logger.info("Clock-%s no-op: %s", action, result.detail)
+                notify("Work Clock", f"Clock toggle failed: {result.detail}")
+                logger.error("Toggle failed: %s", result.detail)
                 return
 
             now = datetime.now()
-            append_event(HISTORY_PATH, ClockEvent(now, action, "success"))
-            notify("Work Clock", f"Clocked {action} at {now.strftime('%H:%M')}")
-            logger.info("Clock-%s success at %s", action, now.isoformat())
-            self._last_status = ClockStatus(True, action, now if action == "IN" else None, "manual")
+            append_event(HISTORY_PATH, ClockEvent(now, result.action, "success"))
+            notify("Work Clock", f"Clocked {result.action} at {now.strftime('%H:%M')}")
+            logger.info("Toggle success: %s at %s", result.action, now.isoformat())
+            self._last_status = ClockStatus(
+                True, result.action, now if result.action == "IN" else None, "manual"
+            )
 
-            if action == "IN":
+            if result.action == "IN":
                 self._schedule_reminder(now)
             else:
                 self.reminder.cancel()

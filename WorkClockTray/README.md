@@ -54,10 +54,12 @@ item) and set your `username` and `password`.
 .venv\Scripts\python.exe tray_app.py
 ```
 
-Tray menu: **Clock In**, **Clock Out**, **Status**, **Settings**, **Quit**.
+Tray menu: **Clock In / Clock Out** (single toggle), **Status**, **Settings**, **Quit**.
 
-- **Clock In / Clock Out** — logs in headlessly and toggles only if needed; shows
-  a toast with the result. A successful clock-in starts the clock-out reminder.
+- **Clock In / Clock Out** — one item that shows the next action ("Clock Out" when
+  you're in, "Clock In" when you're out). Clicking logs in headlessly and flips
+  your state, then shows a toast with the result. Clocking in starts the clock-out
+  reminder.
 - **Status** — shows whether you're clocked in (and since when) from local history.
 - **Settings** — opens `config.json`.
 
