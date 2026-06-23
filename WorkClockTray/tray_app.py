@@ -65,6 +65,8 @@ class WorkClockApp:
     def __init__(self):
         self.cfg = load_config(CONFIG_PATH)
         self._busy = threading.Lock()
+        # Read/written across the timer, clock, and menu threads; relies on
+        # CPython atomic attribute rebind (safe for a single-user tray app).
         self._last_status = None       # latest successful ClockStatus
         self._status_timer = None      # repeating poll timer
         self.reminder = ReminderScheduler(on_fire=self._on_reminder)
@@ -192,13 +194,20 @@ class WorkClockApp:
         minutes = self.cfg.status_refresh_minutes
         if not minutes or minutes <= 0:
             return
+        if self._status_timer is not None:
+            self._status_timer.cancel()
         self._status_timer = threading.Timer(minutes * 60, self._status_poll_tick)
         self._status_timer.daemon = True
         self._status_timer.start()
 
     def _status_poll_tick(self):
-        self._poll_status()
-        self._schedule_status_poll()  # re-arm (picks up an edited interval)
+        try:
+            self._poll_status()
+        finally:
+            try:
+                self._schedule_status_poll()  # re-arm (picks up an edited interval)
+            except Exception:  # noqa: BLE001
+                logger.exception("Failed to re-arm status poll")
 
     def _open_settings(self, _icon, _item):
         if sys.platform.startswith("win"):

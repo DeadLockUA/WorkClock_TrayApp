@@ -42,6 +42,8 @@ def test_in_without_clock_in_time_uses_now():
     d = reconcile("OUT", "IN", None, NOW)
     assert d.append_event.timestamp == NOW
     assert d.schedule_reminder_from == NOW
+    assert d.append_event.action == "IN"
+    assert d.cancel_reminder is False
 
 
 def test_unreadable_state_is_noop():

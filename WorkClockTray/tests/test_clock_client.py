@@ -1,9 +1,10 @@
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from config import AppConfig
-from clock_client import perform_clock, ClockResult, classify_color
+from clock_client import perform_clock, ClockResult, classify_color, parse_tile_time, read_status, ClockStatus
 
 MOCK_SELECTORS = {
     "username": "#user",
@@ -88,10 +89,6 @@ def test_login_failure_is_reported():
 
 
 # ---- parse_tile_time (pure) ----
-
-from datetime import datetime
-from clock_client import parse_tile_time, read_status, ClockStatus
-
 
 @pytest.mark.parametrize("text,expected", [
     ("Time Tracking\n8:00", (8, 0)),
