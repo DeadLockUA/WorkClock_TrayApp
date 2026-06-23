@@ -39,3 +39,18 @@ def test_status_text_from_status_out():
 def test_status_text_from_status_none_when_unusable():
     assert status_text_from_status(None) is None
     assert status_text_from_status(_status(False, None, None)) is None
+
+
+from tray_app import toggle_label
+
+
+def test_toggle_label_when_in_shows_clock_out():
+    assert toggle_label("IN") == "Clock Out"
+
+
+def test_toggle_label_when_out_shows_clock_in():
+    assert toggle_label("OUT") == "Clock In"
+
+
+def test_toggle_label_when_unknown_defaults_to_clock_in():
+    assert toggle_label(None) == "Clock In"
