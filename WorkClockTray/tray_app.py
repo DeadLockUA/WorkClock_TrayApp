@@ -15,11 +15,11 @@ from PIL import Image, ImageDraw
 import pystray
 
 from config import load_config
-from history import append_event, current_state, read_last_event, ClockEvent
+from history import append_event, current_state, read_last_event, ClockEvent, clocked_in_today
 from reminder import compute_delay_seconds, ReminderScheduler
 from clock_client import perform_toggle, read_status, ClockStatus
 from notifier import notify
-from status_sync import reconcile
+from status_sync import reconcile, should_remind_clock_in
 
 APP_DIR = Path(__file__).parent
 CONFIG_PATH = APP_DIR / "config.json"
@@ -213,6 +213,30 @@ class WorkClockApp:
             except Exception:  # noqa: BLE001
                 logger.exception("Failed to re-arm status poll")
 
+    def _clock_in_from_toast(self, *_args):
+        """Clock In button on the startup reminder toast -> run the toggle."""
+        threading.Thread(target=self._do_toggle, daemon=True).start()
+
+    def _maybe_remind_clock_in(self):
+        """On a weekday, if confirmed clocked out and not yet clocked in today, nudge."""
+        try:
+            state = self._last_status.state if (self._last_status and self._last_status.success) else None
+            if should_remind_clock_in(
+                self.cfg.clock_in_reminder,
+                datetime.now(),
+                state,
+                clocked_in_today(HISTORY_PATH, datetime.now()),
+            ):
+                notify(
+                    "Work Clock",
+                    "Don't forget to clock in",
+                    buttons=["Clock In"],
+                    on_click=self._clock_in_from_toast,
+                )
+                logger.info("Clock-in reminder shown")
+        except Exception:  # noqa: BLE001
+            logger.exception("Clock-in reminder check failed")
+
     def _open_settings(self, _icon, _item):
         if sys.platform.startswith("win"):
             os.startfile(str(CONFIG_PATH))  # noqa: S606
@@ -234,6 +258,7 @@ class WorkClockApp:
     def run(self):
         if not self._poll_status():
             self._restore_reminder_on_start()  # fallback when the page is unreachable
+        self._maybe_remind_clock_in()
         self._schedule_status_poll()
         self.icon.run()
 
