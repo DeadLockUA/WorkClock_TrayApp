@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from config import AppConfig
-from clock_client import perform_clock, ClockResult, classify_color, parse_tile_time, read_status, ClockStatus
+from clock_client import perform_toggle, ClockResult, classify_color, parse_tile_time, read_status, ClockStatus
 
 MOCK_SELECTORS = {
     "username": "#user",
@@ -46,45 +46,29 @@ def test_classify_color(color, expected):
     assert classify_color(color) == expected
 
 
-# ---- perform_clock against the mock page ----
+# ---- perform_toggle against the mock page ----
 
-def test_clock_in_from_out_toggles_and_confirms():
-    result = perform_clock(_mock_cfg("out"), "IN", selectors=MOCK_SELECTORS)
+def test_toggle_from_out_clocks_in():
+    result = perform_toggle(_mock_cfg("out"), selectors=MOCK_SELECTORS)
     assert isinstance(result, ClockResult)
     assert result.success is True
     assert result.action == "IN"
     assert result.changed is True
 
 
-def test_clock_out_from_in_toggles_and_confirms():
-    result = perform_clock(_mock_cfg("in"), "OUT", selectors=MOCK_SELECTORS)
+def test_toggle_from_in_clocks_out():
+    result = perform_toggle(_mock_cfg("in"), selectors=MOCK_SELECTORS)
     assert result.success is True
     assert result.action == "OUT"
     assert result.changed is True
 
 
-def test_clock_in_when_already_in_is_a_noop():
-    result = perform_clock(_mock_cfg("in"), "IN", selectors=MOCK_SELECTORS)
-    assert result.success is True
-    assert result.action == "IN"
-    assert result.changed is False
-    assert "already" in result.detail.lower()
-
-
-def test_clock_out_when_already_out_is_a_noop():
-    result = perform_clock(_mock_cfg("out"), "OUT", selectors=MOCK_SELECTORS)
-    assert result.success is True
-    assert result.changed is False
-    assert "already" in result.detail.lower()
-
-
-def test_login_failure_is_reported():
+def test_toggle_login_failure_is_reported():
     cfg = _mock_cfg("out")
-    cfg.username = ""  # mock page will not reveal the clock panel
+    cfg.username = ""
     cfg.password = ""
-    result = perform_clock(cfg, "IN", selectors=MOCK_SELECTORS)
+    result = perform_toggle(cfg, selectors=MOCK_SELECTORS)
     assert result.success is False
-    assert result.changed is False
     assert "login" in result.detail.lower()
 
 

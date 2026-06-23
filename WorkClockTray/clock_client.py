@@ -5,10 +5,9 @@ state. The button's background colour encodes the current state:
 red = currently clocked OUT, green = currently clocked IN. Clicking the
 button toggles the state and shows a result dialog dismissed with "OK".
 
-`perform_clock` therefore reads the button colour first to learn the current
-state, refuses to act if the requested state is already in effect (so a
-"Clock In" can never accidentally toggle you out), clicks otherwise, dismisses
-the dialog, and re-reads the colour to confirm the new state.
+`perform_toggle` reads the button colour first to learn the current state,
+clicks the button to flip it, dismisses the dialog, and re-reads the colour to
+confirm and report the resulting state.
 """
 import logging
 import re
@@ -119,17 +118,16 @@ def _login(page, selectors: dict, cfg: AppConfig) -> bool:
         return False
 
 
-def perform_clock(
+def perform_toggle(
     cfg: AppConfig,
-    action: str,
     selectors: dict = SELECTORS,
     debug: bool = False,
 ) -> ClockResult:
-    """Log in and toggle the clock so the requested state ('IN'/'OUT') holds."""
-    if action not in ("IN", "OUT"):
-        raise ValueError(f"action must be 'IN' or 'OUT', got {action!r}")
+    """Log in and toggle the clock once; report the resulting state.
 
-    word = "in" if action == "IN" else "out"
+    The page has a single Time Tracking button; clicking it flips the state.
+    Returns success with action = the new state ("IN"/"OUT"). Never raises.
+    """
     headless = cfg.headless and not debug
 
     with sync_playwright() as p:
@@ -140,19 +138,15 @@ def perform_clock(
 
             # Log in (the ESS URL redirects to the IdentityServer sign-in page).
             if not _login(page, selectors, cfg):
-                return _fail(page, action, "Login failed: Time Tracking button not found", debug)
+                return ClockResult(False, None, False, "Login failed: Time Tracking button not found")
 
-            # Determine current state from the button colour (settled read).
-            state_before = _read_state_settled(page, selectors["time_tracking_button"])
-            if state_before is None:
+            # Current state from the button colour (settled read).
+            before = _read_state_settled(page, selectors["time_tracking_button"])
+            if before is None:
                 return _fail(
-                    page, action,
+                    page, None,
                     "Could not determine clock state from the button colour", debug,
                 )
-
-            # Guard: never toggle if the requested state already holds.
-            if state_before == action:
-                return ClockResult(True, action, False, f"Already clocked {word}")
 
             # Toggle, then dismiss the result dialog if it appears.
             page.click(selectors["time_tracking_button"], timeout=_ACTION_TIMEOUT_MS)
@@ -162,16 +156,16 @@ def perform_clock(
                 logger.info("No OK dialog appeared after toggle; verifying by colour")
 
             # Confirm the new state (settled read).
-            state_after = _read_state_settled(page, selectors["time_tracking_button"])
-            if state_after == action:
-                return ClockResult(True, action, True, f"Clocked {word}")
+            after = _read_state_settled(page, selectors["time_tracking_button"])
+            if after is not None and after != before:
+                return ClockResult(True, after, True, f"Clocked {'in' if after == 'IN' else 'out'}")
             return _fail(
-                page, action,
-                f"Toggle did not result in {action} (button now {state_after})", debug,
+                page, after,
+                f"Toggle did not change state (button now {after})", debug,
             )
         except Exception as e:  # noqa: BLE001
-            logger.exception("Unexpected error during clock-%s", action)
-            return _fail(page, action, f"Unexpected error: {e}", debug)
+            logger.exception("Unexpected error during toggle")
+            return _fail(page, None, f"Unexpected error: {e}", debug)
         finally:
             browser.close()
 
