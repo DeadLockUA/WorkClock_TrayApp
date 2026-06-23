@@ -27,6 +27,7 @@ def _mock_cfg(initial: str = "out") -> AppConfig:
         reminder_lead_minutes=0,
         snooze_minutes=10,
         status_refresh_minutes=60,
+        clock_in_reminder=True,
         headless=True,
     )
 

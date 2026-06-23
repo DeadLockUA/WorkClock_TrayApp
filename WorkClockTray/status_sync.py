@@ -40,3 +40,22 @@ def reconcile(
             cancel_reminder=True,
         )
     return SyncDecision(None, None, False)
+
+
+def should_remind_clock_in(
+    enabled: bool,
+    now: datetime,
+    poll_state: str | None,
+    already_clocked_in_today: bool,
+) -> bool:
+    """Whether to show the weekday clock-in reminder at startup.
+
+    True only when enabled, it's Mon-Fri, the confirmed real state is OUT, and
+    no clock-in has been recorded today.
+    """
+    return (
+        enabled
+        and now.weekday() < 5
+        and poll_state == "OUT"
+        and not already_clocked_in_today
+    )
