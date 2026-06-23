@@ -15,6 +15,7 @@ DEFAULT_CONFIG = {
     "reminder_lead_minutes": 0,
     "snooze_minutes": 10,
     "status_refresh_minutes": 60,
+    "clock_in_reminder": True,
     "headless": True,
 }
 
@@ -28,6 +29,7 @@ class AppConfig:
     reminder_lead_minutes: int
     snooze_minutes: int
     status_refresh_minutes: int
+    clock_in_reminder: bool
     headless: bool
 
 

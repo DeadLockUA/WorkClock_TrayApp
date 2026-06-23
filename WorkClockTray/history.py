@@ -45,3 +45,19 @@ def current_state(path: Path) -> str:
     if last is not None and last.action == "IN" and last.status == "success":
         return "IN"
     return "OUT"
+
+
+def clocked_in_today(path: Path, now: datetime) -> bool:
+    """True if there is a successful IN event dated the same day as `now`."""
+    path = Path(path)
+    if not path.exists():
+        return False
+    with path.open("r", newline="", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    for row in rows:
+        if not row or row == _HEADER:
+            continue
+        ts, action, status = row
+        if action == "IN" and status == "success" and datetime.fromisoformat(ts).date() == now.date():
+            return True
+    return False

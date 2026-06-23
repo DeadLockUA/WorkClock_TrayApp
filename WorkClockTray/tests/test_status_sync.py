@@ -49,3 +49,33 @@ def test_in_without_clock_in_time_uses_now():
 def test_unreadable_state_is_noop():
     d = reconcile("IN", None, None, NOW)
     assert d == SyncDecision(None, None, False)
+
+
+from status_sync import should_remind_clock_in
+
+WEEKDAY = datetime(2026, 6, 23, 9, 0, 0)   # Tuesday
+WEEKEND = datetime(2026, 6, 21, 9, 0, 0)   # Sunday
+
+
+def test_remind_when_weekday_out_not_worked_enabled():
+    assert should_remind_clock_in(True, WEEKDAY, "OUT", False) is True
+
+
+def test_no_remind_on_weekend():
+    assert should_remind_clock_in(True, WEEKEND, "OUT", False) is False
+
+
+def test_no_remind_when_already_in():
+    assert should_remind_clock_in(True, WEEKDAY, "IN", False) is False
+
+
+def test_no_remind_when_state_unknown():
+    assert should_remind_clock_in(True, WEEKDAY, None, False) is False
+
+
+def test_no_remind_when_already_worked_today():
+    assert should_remind_clock_in(True, WEEKDAY, "OUT", True) is False
+
+
+def test_no_remind_when_disabled():
+    assert should_remind_clock_in(False, WEEKDAY, "OUT", False) is False

@@ -44,3 +44,9 @@ def test_status_refresh_minutes_default(tmp_path):
     path = tmp_path / "config.json"
     cfg = load_config(path)
     assert cfg.status_refresh_minutes == 60
+
+
+def test_clock_in_reminder_default(tmp_path):
+    path = tmp_path / "config.json"
+    cfg = load_config(path)
+    assert cfg.clock_in_reminder is True
