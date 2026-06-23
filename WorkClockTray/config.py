@@ -14,6 +14,7 @@ DEFAULT_CONFIG = {
     "work_duration_minutes": 480,
     "reminder_lead_minutes": 0,
     "snooze_minutes": 10,
+    "status_refresh_minutes": 60,
     "headless": True,
 }
 
@@ -26,6 +27,7 @@ class AppConfig:
     work_duration_minutes: int
     reminder_lead_minutes: int
     snooze_minutes: int
+    status_refresh_minutes: int
     headless: bool
 
 

@@ -44,6 +44,25 @@ class ClockResult:
     detail: str
 
 
+@dataclass
+class ClockStatus:
+    success: bool
+    state: str | None           # "IN" | "OUT" | None
+    clock_in_time: datetime | None
+    detail: str
+
+
+def parse_tile_time(text: str, now: datetime) -> datetime | None:
+    """Extract an H:MM time from the tile text and return today's date at that time."""
+    match = re.search(r"(\d{1,2}):(\d{2})", text or "")
+    if not match:
+        return None
+    hour, minute = int(match.group(1)), int(match.group(2))
+    if hour > 23 or minute > 59:
+        return None
+    return now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+
+
 def classify_color(color: str) -> str | None:
     """Map a CSS colour string to a clock state.
 
@@ -87,6 +106,19 @@ def _read_state_settled(page, selector: str, timeout_ms: int = 8000) -> str | No
     return last
 
 
+def _login(page, selectors: dict, cfg: AppConfig) -> bool:
+    """Log in and wait for the Time Tracking button. True on success."""
+    page.goto(cfg.url)
+    page.fill(selectors["username"], cfg.username)
+    page.fill(selectors["password"], cfg.password)
+    page.click(selectors["login"])
+    try:
+        page.wait_for_selector(selectors["time_tracking_button"], timeout=_LOGIN_TIMEOUT_MS)
+        return True
+    except PlaywrightTimeoutError:
+        return False
+
+
 def perform_clock(
     cfg: AppConfig,
     action: str,
@@ -105,17 +137,9 @@ def perform_clock(
         page = None
         try:
             page = browser.new_page()
-            page.goto(cfg.url)
 
             # Log in (the ESS URL redirects to the IdentityServer sign-in page).
-            page.fill(selectors["username"], cfg.username)
-            page.fill(selectors["password"], cfg.password)
-            page.click(selectors["login"])
-            try:
-                page.wait_for_selector(
-                    selectors["time_tracking_button"], timeout=_LOGIN_TIMEOUT_MS
-                )
-            except PlaywrightTimeoutError:
+            if not _login(page, selectors, cfg):
                 return _fail(page, action, "Login failed: Time Tracking button not found", debug)
 
             # Determine current state from the button colour (settled read).
@@ -148,6 +172,35 @@ def perform_clock(
         except Exception as e:  # noqa: BLE001
             logger.exception("Unexpected error during clock-%s", action)
             return _fail(page, action, f"Unexpected error: {e}", debug)
+        finally:
+            browser.close()
+
+
+def read_status(
+    cfg: AppConfig,
+    selectors: dict = SELECTORS,
+    debug: bool = False,
+) -> ClockStatus:
+    """Log in and read the current clock state and clock-in time. Never clicks."""
+    headless = cfg.headless and not debug
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=headless)
+        page = None
+        try:
+            page = browser.new_page()
+            if not _login(page, selectors, cfg):
+                return ClockStatus(False, None, None, "Login failed")
+
+            state = _read_state_settled(page, selectors["time_tracking_button"])
+            if state is None:
+                return ClockStatus(False, None, None, "Could not read clock state from colour")
+
+            text = page.locator(selectors["time_tracking_button"]).first.inner_text()
+            clock_in = parse_tile_time(text, datetime.now()) if state == "IN" else None
+            return ClockStatus(True, state, clock_in, f"Clocked {'in' if state == 'IN' else 'out'}")
+        except Exception as e:  # noqa: BLE001
+            logger.exception("read_status failed")
+            return ClockStatus(False, None, None, f"Error: {e}")
         finally:
             browser.close()
 

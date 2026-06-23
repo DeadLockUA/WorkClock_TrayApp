@@ -45,6 +45,7 @@ item) and set your `username` and `password`.
 | `work_duration_minutes` | Work day length | 480 |
 | `reminder_lead_minutes` | Fire reminder this many minutes early | 0 |
 | `snooze_minutes` | Snooze length | 10 |
+| `status_refresh_minutes` | How often to check real status (0 = off) | 60 |
 | `headless` | Hide the browser | true |
 
 ## Run
@@ -59,6 +60,14 @@ Tray menu: **Clock In**, **Clock Out**, **Status**, **Settings**, **Quit**.
   a toast with the result. A successful clock-in starts the clock-out reminder.
 - **Status** — shows whether you're clocked in (and since when) from local history.
 - **Settings** — opens `config.json`.
+
+## Automatic status sync
+
+Every `status_refresh_minutes` (and once at startup) the app logs in headlessly,
+reads the Time Tracking tile (green = in, red = out, plus your clock-in time),
+and updates the Status label, the clock-out reminder, and local history to match
+the real page — so it stays correct even if you clock in/out on the website.
+Set `status_refresh_minutes` to `0` to turn this off.
 
 ## Recalibrating selectors
 
