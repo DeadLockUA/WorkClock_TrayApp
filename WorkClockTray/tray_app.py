@@ -17,8 +17,9 @@ import pystray
 from config import load_config
 from history import append_event, current_state, read_last_event, ClockEvent
 from reminder import compute_delay_seconds, ReminderScheduler
-from clock_client import perform_clock
+from clock_client import perform_clock, read_status, ClockStatus
 from notifier import notify
+from status_sync import reconcile
 
 APP_DIR = Path(__file__).parent
 CONFIG_PATH = APP_DIR / "config.json"
@@ -40,6 +41,16 @@ def build_status_text(state: str, last_action_time: datetime | None) -> str:
     return "Status: clocked OUT"
 
 
+def status_text_from_status(status) -> str | None:
+    """Build the Status label from a ClockStatus, or None if it can't provide one."""
+    if status and status.success and status.state:
+        if status.state == "IN":
+            t = status.clock_in_time.strftime("%H:%M") if status.clock_in_time else "?"
+            return f"Status: clocked IN since {t}"
+        return "Status: clocked OUT"
+    return None
+
+
 def _make_icon_image() -> Image.Image:
     """Generate a simple clock-like tray icon (no external asset needed)."""
     img = Image.new("RGB", (64, 64), (33, 87, 156))
@@ -54,6 +65,8 @@ class WorkClockApp:
     def __init__(self):
         self.cfg = load_config(CONFIG_PATH)
         self._busy = threading.Lock()
+        self._last_status = None       # latest successful ClockStatus
+        self._status_timer = None      # repeating poll timer
         self.reminder = ReminderScheduler(on_fire=self._on_reminder)
         self.icon = pystray.Icon("WorkClock", _make_icon_image(), "Work Clock")
         self.icon.menu = pystray.Menu(
@@ -67,6 +80,9 @@ class WorkClockApp:
 
     # ----- menu callbacks -----
     def _status_label(self, _item) -> str:
+        text = status_text_from_status(self._last_status)
+        if text is not None:
+            return text
         last = read_last_event(HISTORY_PATH)
         state = current_state(HISTORY_PATH)
         return build_status_text(state, last.timestamp if last else None)
@@ -101,6 +117,7 @@ class WorkClockApp:
             append_event(HISTORY_PATH, ClockEvent(now, action, "success"))
             notify("Work Clock", f"Clocked {action} at {now.strftime('%H:%M')}")
             logger.info("Clock-%s success at %s", action, now.isoformat())
+            self._last_status = ClockStatus(True, action, now if action == "IN" else None, "manual")
 
             if action == "IN":
                 self._schedule_reminder(now)
@@ -133,6 +150,56 @@ class WorkClockApp:
         self.reminder.schedule(cfg.snooze_minutes * 60)
         logger.info("Reminder snoozed for %d minutes", cfg.snooze_minutes)
 
+    def _poll_status(self) -> bool:
+        """Read the real page state and reconcile history/reminder/label.
+
+        Returns True if a status was read successfully. Skips (returns False) if
+        a clock action or another poll is already running.
+        """
+        if not self._busy.acquire(blocking=False):
+            return False
+        try:
+            self.cfg = load_config(CONFIG_PATH)
+            status = read_status(self.cfg)
+            if not status.success:
+                logger.warning("Status poll failed: %s", status.detail)
+                return False
+            self._last_status = status
+            decision = reconcile(
+                current_state(HISTORY_PATH), status.state,
+                status.clock_in_time, datetime.now(),
+            )
+            if decision.append_event is not None:
+                append_event(HISTORY_PATH, decision.append_event)
+                logger.info(
+                    "Status sync appended %s at %s",
+                    decision.append_event.action,
+                    decision.append_event.timestamp.isoformat(),
+                )
+            if decision.cancel_reminder:
+                self.reminder.cancel()
+            elif decision.schedule_reminder_from is not None:
+                self._schedule_reminder(decision.schedule_reminder_from)
+            return True
+        except Exception:  # noqa: BLE001
+            logger.exception("Status poll error")
+            return False
+        finally:
+            self._busy.release()
+
+    def _schedule_status_poll(self):
+        """Arm the next status poll if the feature is enabled."""
+        minutes = self.cfg.status_refresh_minutes
+        if not minutes or minutes <= 0:
+            return
+        self._status_timer = threading.Timer(minutes * 60, self._status_poll_tick)
+        self._status_timer.daemon = True
+        self._status_timer.start()
+
+    def _status_poll_tick(self):
+        self._poll_status()
+        self._schedule_status_poll()  # re-arm (picks up an edited interval)
+
     def _open_settings(self, _icon, _item):
         if sys.platform.startswith("win"):
             os.startfile(str(CONFIG_PATH))  # noqa: S606
@@ -147,10 +214,14 @@ class WorkClockApp:
 
     def _quit(self, _icon, _item):
         self.reminder.cancel()
+        if self._status_timer is not None:
+            self._status_timer.cancel()
         self.icon.stop()
 
     def run(self):
-        self._restore_reminder_on_start()
+        if not self._poll_status():
+            self._restore_reminder_on_start()  # fallback when the page is unreachable
+        self._schedule_status_poll()
         self.icon.run()
 
 
