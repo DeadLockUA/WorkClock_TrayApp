@@ -38,3 +38,9 @@ def test_missing_keys_filled_from_defaults(tmp_path):
     cfg = load_config(path)
     assert cfg.username == "bob"
     assert cfg.snooze_minutes == 10  # filled from defaults
+
+
+def test_status_refresh_minutes_default(tmp_path):
+    path = tmp_path / "config.json"
+    cfg = load_config(path)
+    assert cfg.status_refresh_minutes == 60
