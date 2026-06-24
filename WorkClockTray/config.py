@@ -11,7 +11,7 @@ DEFAULT_CONFIG = {
     "url": "https://hosted.softworks.com/luxoft/SwFed/Clockwise/Ess.htm",
     "username": "",
     "password": "",
-    "work_duration_minutes": 480,
+    "work_duration_minutes": 505,
     "reminder_lead_minutes": 0,
     "snooze_minutes": 10,
     "status_refresh_minutes": 60,
