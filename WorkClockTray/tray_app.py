@@ -180,6 +180,10 @@ class WorkClockApp:
                 notify("Work Clock", f"Auto clock-out failed: {result.detail}")
                 logger.error("Auto clock-out failed: %s", result.detail)
                 return
+            elif result.action != "OUT":
+                notify("Work Clock", "Auto clock-out cancelled: already clocked out")
+                logger.warning("Auto clock-out: toggle resulted in %s, expected OUT", result.action)
+                return
             now = datetime.now()
             append_event(HISTORY_PATH, ClockEvent(now, result.action, "success"))
             notify("Work Clock", f"Clocked {result.action} at {now.strftime('%H:%M')}")
@@ -418,6 +422,8 @@ class WorkClockApp:
         self.reminder.cancel()
         if self._status_timer is not None:
             self._status_timer.cancel()
+        if self._auto_clockout_timer is not None:
+            self._auto_clockout_timer.cancel()
         self.icon.stop()
 
     def run(self):

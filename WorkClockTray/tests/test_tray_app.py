@@ -226,6 +226,26 @@ def test_do_auto_clockout_failure_disarms(monkeypatch):
     assert app._auto_clockout_time is None
 
 
+def test_do_auto_clockout_wrong_direction_disarms(monkeypatch):
+    # If perform_toggle returns IN (user was already out), disarm without recording event
+    monkeypatch.setattr(
+        tray_app, "perform_toggle",
+        lambda cfg: ClockResult(True, "IN", True, "Clocked in"),
+    )
+    app = _make_app(monkeypatch)
+    # Patch notify after _make_app so this wins
+    notified = []
+    monkeypatch.setattr(tray_app, "notify", lambda *a, **k: notified.append(a))
+    app._auto_clockout_time = datetime(2026, 7, 2, 17, 45, 0)
+
+    app._do_auto_clockout()
+
+    assert app._auto_clockout_timer is None
+    assert app._auto_clockout_time is None
+    # Should have notified twice: "Auto clocking out..." + error
+    assert any("cancelled" in str(a).lower() or "already" in str(a).lower() for a in notified)
+
+
 def test_manual_clockout_disarms_auto(monkeypatch):
     monkeypatch.setattr(
         tray_app, "perform_toggle",
