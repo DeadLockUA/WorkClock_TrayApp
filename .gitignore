@@ -1,0 +1,64 @@
+# Android/Gradle
+.gradle/
+.idea/
+local.properties
+*.iml
+*.apk
+*.aar
+*.jks
+*.keystore
+build/
+captures/
+.cxx/
+
+# Android Studio
+.DS_Store
+/app/debug/
+/app/release/
+
+# Kotlin
+*.class
+*.jar
+*.war
+*.aar
+*.exe
+*.o
+*.so
+*.dll
+*.dylib
+*.deb
+*.rpm
+
+# IDE
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Environment
+.env
+.env.local
+secrets.properties
+
+# Runtime files
+*.log
+*.pid
+*.seed
+*.pid.lock
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Sensitive files
+**/local.properties
+local.properties
+*.pem
+*.key
+*.cert
