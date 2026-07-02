@@ -82,6 +82,8 @@ class WorkClockApp:
         # CPython atomic attribute rebind (safe for a single-user tray app).
         self._last_status = None       # latest successful ClockStatus
         self._status_timer = None      # repeating poll timer
+        self._auto_clockout_timer: threading.Timer | None = None
+        self._auto_clockout_time: datetime | None = None
         self.reminder = ReminderScheduler(on_fire=self._on_reminder)
         self.icon = pystray.Icon("WorkClock", _make_icon_image(), "Work Clock")
         self.icon.menu = pystray.Menu(
@@ -131,6 +133,14 @@ class WorkClockApp:
                 clock_in_time = last.timestamp
         label = build_clockout_label(clock_in_time, self.cfg.work_duration_minutes)
         return label or "Rec. clock-out: ?"
+
+    def _auto_clockout_label(self, _item) -> str:
+        if self._auto_clockout_time is not None:
+            return f"Auto Clock Out {self._auto_clockout_time.strftime('%H:%M')}"
+        return "Auto Clock Out"
+
+    def _auto_clockout_checked(self, _item) -> bool:
+        return self._auto_clockout_time is not None
 
     def _toggle_menu_label(self, _item) -> str:
         if self._last_status and self._last_status.success and self._last_status.state:

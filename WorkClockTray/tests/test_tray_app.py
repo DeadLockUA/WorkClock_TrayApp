@@ -153,3 +153,29 @@ def test_poll_status_refreshes_menu(monkeypatch):
 
     assert app._poll_status() is True
     assert app.icon.update_menu_calls >= 1
+
+
+# ----- auto clock-out label / checked helpers -----
+from datetime import datetime as _dt
+
+
+def test_auto_clockout_label_when_not_armed(monkeypatch):
+    app = _make_app(monkeypatch)
+    assert app._auto_clockout_label(None) == "Auto Clock Out"
+
+
+def test_auto_clockout_label_when_armed(monkeypatch):
+    app = _make_app(monkeypatch)
+    app._auto_clockout_time = _dt(2026, 7, 2, 17, 45, 0)
+    assert app._auto_clockout_label(None) == "Auto Clock Out 17:45"
+
+
+def test_auto_clockout_checked_when_not_armed(monkeypatch):
+    app = _make_app(monkeypatch)
+    assert app._auto_clockout_checked(None) is False
+
+
+def test_auto_clockout_checked_when_armed(monkeypatch):
+    app = _make_app(monkeypatch)
+    app._auto_clockout_time = _dt(2026, 7, 2, 17, 45, 0)
+    assert app._auto_clockout_checked(None) is True
