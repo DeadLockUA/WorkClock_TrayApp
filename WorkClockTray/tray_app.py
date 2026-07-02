@@ -254,6 +254,14 @@ class WorkClockApp:
         root.bind("<Return>", lambda _e: on_ok())
         root.bind("<Escape>", lambda _e: on_cancel())
         root.protocol("WM_DELETE_WINDOW", on_cancel)
+        root.update_idletasks()
+        window_width = root.winfo_width()
+        window_height = root.winfo_height()
+        screen_width = root.winfo_screenwidth()
+        screen_height = root.winfo_screenheight()
+        x = max(0, screen_width - window_width - 10)
+        y = max(0, screen_height - window_height - 50)
+        root.geometry(f"+{x}+{y}")
         root.mainloop()
 
     def _toggle_menu_label(self, _item) -> str:
