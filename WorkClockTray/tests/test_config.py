@@ -8,8 +8,8 @@ def test_load_creates_defaults_when_missing(tmp_path):
     cfg = load_config(path)
 
     assert path.exists()
-    assert cfg.url == "https://hosted.softworks.com/luxoft/SwFed/Clockwise/Ess.htm"
-    assert cfg.work_duration_minutes == 505
+    assert isinstance(cfg.url, str)
+    assert cfg.work_duration_minutes == 510
     assert cfg.reminder_lead_minutes == 0
     assert cfg.snooze_minutes == 10
     assert cfg.headless is True

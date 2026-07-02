@@ -8,10 +8,10 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 
 DEFAULT_CONFIG = {
-    "url": "https://hosted.softworks.com/luxoft/SwFed/Clockwise/Ess.htm",
+    "url": "",
     "username": "",
     "password": "",
-    "work_duration_minutes": 505,
+    "work_duration_minutes": 510,
     "reminder_lead_minutes": 0,
     "snooze_minutes": 10,
     "status_refresh_minutes": 60,
@@ -22,6 +22,20 @@ DEFAULT_CONFIG = {
 
 @dataclass
 class AppConfig:
+    """Application configuration.
+
+    url:                    URL of the Clockwise ESS page.
+    username:               Login username (email).
+    password:               Login password (plain text).
+    work_duration_minutes:  Total work day length in minutes (e.g. 510 = 8h 30m).
+                            A reminder fires when this much time has elapsed since clock-in.
+    reminder_lead_minutes:  How many minutes *before* work_duration to fire the reminder (0 = exactly at duration).
+    snooze_minutes:         How long to wait before re-firing the reminder if snoozed.
+    status_refresh_minutes: How often the tray icon polls the page for clock-in/out status.
+    clock_in_reminder:      Whether to show a reminder toast when the workday starts and you haven't clocked in yet.
+    headless:               Run the browser in headless mode (no visible window).
+    """
+
     url: str
     username: str
     password: str

@@ -115,7 +115,7 @@ Edit `config.py` line 14 — change the default work duration.
 Current:
 ```python
 DEFAULT_CONFIG = {
-    "url": "https://hosted.softworks.com/luxoft/SwFed/Clockwise/Ess.htm",
+    "url": "https://your-ess-url.example.com",
     "username": "",
     "password": "",
     "work_duration_minutes": 480,
@@ -126,7 +126,7 @@ DEFAULT_CONFIG = {
 Change to:
 ```python
 DEFAULT_CONFIG = {
-    "url": "https://hosted.softworks.com/luxoft/SwFed/Clockwise/Ess.htm",
+    "url": "https://your-ess-url.example.com",
     "username": "",
     "password": "",
     "work_duration_minutes": 505,

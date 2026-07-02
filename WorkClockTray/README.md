@@ -1,6 +1,6 @@
 # Work Clock Tray
 
-Windows tray app that clocks you in/out on the Softworks Clockwise ESS page,
+Windows tray app that clocks you in/out on your company's ESS time-tracking page,
 keeps a local history, and reminds you to clock out.
 
 ## How the real page works
@@ -32,15 +32,16 @@ python -m playwright install chromium
 
 ## Configure
 
-On first run a `config.json` is created. Edit it (or use the tray **Settings**
-item) and set your `username` and `password`.
+Copy `config.json.example` to `config.json` and fill in your `url`, `username`,
+and `password`. Alternatively, on first run a `config.json` is created from
+defaults — open it via the tray **Settings** item and set the required fields.
 
 > Credentials are stored in **plain text** in `config.json` (git-ignored).
 > Anyone with read access to the file can read your password.
 
 | Key | Meaning | Default |
 |-----|---------|---------|
-| `url` | Softworks ESS URL | (preset) |
+| `url` | Your ESS time-tracking page URL | (required) |
 | `username` / `password` | Your login | empty |
 | `work_duration_minutes` | Work day length | 480 |
 | `reminder_lead_minutes` | Fire reminder this many minutes early | 0 |
@@ -77,7 +78,7 @@ Selectors for the real page live in `clock_client.py` (`SELECTORS`). If the page
 changes, recapture them with the recorder:
 
 ```powershell
-.venv\Scripts\python.exe -m playwright codegen "https://hosted.softworks.com/luxoft/SwFed/Clockwise/Ess.htm"
+.venv\Scripts\python.exe -m playwright codegen "<your-ess-url>"
 ```
 
 To debug a single action with a **visible** browser (saves a screenshot to
@@ -95,4 +96,4 @@ To debug a single action with a **visible** browser (saves a screenshot to
 
 The `clock_client` tests drive a local mock page (`tests/mock_page.html`) that
 mimics the toggle button + colour + OK dialog, so the automation logic is tested
-without contacting the corporate server.
+without contacting the real server.

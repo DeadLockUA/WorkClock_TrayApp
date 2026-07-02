@@ -1,6 +1,6 @@
-"""Headless Playwright automation for the Softworks Clockwise ESS page.
+"""Headless Playwright automation for an ESS time-tracking page.
 
-The real page uses a SINGLE "Time Tracking" button that toggles the clock
+The page uses a SINGLE "Time Tracking" button that toggles the clock
 state. The button's background colour encodes the current state:
 red = currently clocked OUT, green = currently clocked IN. Clicking the
 button toggles the state and shows a result dialog dismissed with "OK".

@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -32,6 +32,14 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 logger = logging.getLogger("tray_app")
+
+
+def build_clockout_label(clock_in_time: datetime | None, work_duration_minutes: int) -> str | None:
+    """Return 'Rec. clock-out: HH:MM' if clock_in_time is known, else None."""
+    if clock_in_time is None:
+        return None
+    clockout = clock_in_time + timedelta(minutes=work_duration_minutes)
+    return f"Rec. clock-out: {clockout.strftime('%H:%M')}"
 
 
 def build_status_text(state: str, last_action_time: datetime | None) -> str:
@@ -80,9 +88,24 @@ class WorkClockApp:
             pystray.MenuItem(self._toggle_menu_label, self._toggle_clicked),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(self._status_label, None, enabled=False),
+            pystray.MenuItem(self._clockout_label, None, enabled=False, visible=self._clockout_visible),
             pystray.MenuItem("Settings", self._open_settings),
             pystray.MenuItem("Quit", self._quit),
         )
+
+    def _refresh_menu(self):
+        """Re-render the tray menu so dynamic labels reflect current state.
+
+        Required on Windows: pystray bakes the callable menu labels into the
+        native menu and only re-evaluates them on update_menu(). Without this,
+        the tray keeps showing the labels from when the menu was first built
+        (e.g. "Clock In"/"Status: clocked OUT") even after a successful toggle.
+        Best-effort: a menu-refresh failure must never break a clock action.
+        """
+        try:
+            self.icon.update_menu()
+        except Exception:  # noqa: BLE001
+            logger.exception("Failed to refresh tray menu")
 
     # ----- menu callbacks -----
     def _status_label(self, _item) -> str:
@@ -92,6 +115,22 @@ class WorkClockApp:
         last = read_last_event(HISTORY_PATH)
         state = current_state(HISTORY_PATH)
         return build_status_text(state, last.timestamp if last else None)
+
+    def _clockout_visible(self, _item) -> bool:
+        if self._last_status and self._last_status.success and self._last_status.state:
+            return self._last_status.state == "IN"
+        return current_state(HISTORY_PATH) == "IN"
+
+    def _clockout_label(self, _item) -> str:
+        clock_in_time = None
+        if self._last_status and self._last_status.success and self._last_status.clock_in_time:
+            clock_in_time = self._last_status.clock_in_time
+        else:
+            last = read_last_event(HISTORY_PATH)
+            if last and last.action == "IN":
+                clock_in_time = last.timestamp
+        label = build_clockout_label(clock_in_time, self.cfg.work_duration_minutes)
+        return label or "Rec. clock-out: ?"
 
     def _toggle_menu_label(self, _item) -> str:
         if self._last_status and self._last_status.success and self._last_status.state:
@@ -129,6 +168,7 @@ class WorkClockApp:
                 self._schedule_reminder(now)
             else:
                 self.reminder.cancel()
+            self._refresh_menu()  # state changed -> update the tray labels
         finally:
             self._busy.release()
 
@@ -186,6 +226,7 @@ class WorkClockApp:
                 self.reminder.cancel()
             elif decision.schedule_reminder_from is not None:
                 self._schedule_reminder(decision.schedule_reminder_from)
+            self._refresh_menu()  # reflect the freshly-read state in the tray labels
             return True
         except Exception:  # noqa: BLE001
             logger.exception("Status poll error")
