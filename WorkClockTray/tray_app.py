@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import threading
+import tkinter as tk
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -196,6 +197,60 @@ class WorkClockApp:
             self._disarm_auto_clockout()
         else:
             threading.Thread(target=self._show_auto_clockout_dialog, daemon=True).start()
+
+    def _show_auto_clockout_dialog(self) -> None:
+        # Compute the default time (recommended clock-out)
+        clock_in_time = None
+        if self._last_status and self._last_status.success and self._last_status.clock_in_time:
+            clock_in_time = self._last_status.clock_in_time
+        else:
+            last = read_last_event(HISTORY_PATH)
+            if last and last.action == "IN":
+                clock_in_time = last.timestamp
+        if clock_in_time is None:
+            clock_in_time = datetime.now()
+        default_time = (clock_in_time + timedelta(minutes=self.cfg.work_duration_minutes)).strftime("%H:%M")
+
+        root = tk.Tk()
+        root.title("Auto Clock Out")
+        root.resizable(False, False)
+
+        tk.Label(root, text="Clock out at:").grid(row=0, column=0, padx=12, pady=12, sticky="w")
+        entry = tk.Entry(root, width=8)
+        entry.insert(0, default_time)
+        entry.grid(row=0, column=1, padx=12, pady=12)
+        entry.focus_set()
+
+        error_label = tk.Label(root, text="", fg="red")
+        error_label.grid(row=1, column=0, columnspan=2, padx=12)
+
+        def on_ok():
+            text = entry.get().strip()
+            try:
+                parsed = datetime.strptime(text, "%H:%M")
+            except ValueError:
+                error_label.config(text="Enter time as HH:MM")
+                return
+            now = datetime.now()
+            target = now.replace(hour=parsed.hour, minute=parsed.minute, second=0, microsecond=0)
+            if target <= now:
+                error_label.config(text="Time must be in the future")
+                return
+            root.destroy()
+            self._arm_auto_clockout(target)
+
+        def on_cancel():
+            root.destroy()
+
+        btn_frame = tk.Frame(root)
+        btn_frame.grid(row=2, column=0, columnspan=2, pady=10)
+        tk.Button(btn_frame, text="Cancel", command=on_cancel).pack(side="left", padx=6)
+        tk.Button(btn_frame, text="OK", command=on_ok).pack(side="left", padx=6)
+
+        root.bind("<Return>", lambda _e: on_ok())
+        root.bind("<Escape>", lambda _e: on_cancel())
+        root.protocol("WM_DELETE_WINDOW", on_cancel)
+        root.mainloop()
 
     def _toggle_menu_label(self, _item) -> str:
         if self._last_status and self._last_status.success and self._last_status.state:
