@@ -179,3 +179,64 @@ def test_auto_clockout_checked_when_armed(monkeypatch):
     app = _make_app(monkeypatch)
     app._auto_clockout_time = _dt(2026, 7, 2, 17, 45, 0)
     assert app._auto_clockout_checked(None) is True
+
+
+# ----- auto clock-out timer management -----
+from types import SimpleNamespace as _SN
+
+
+def test_disarm_cancels_timer_and_clears_state(monkeypatch):
+    app = _make_app(monkeypatch)
+    cancelled = []
+    app._auto_clockout_timer = _SN(cancel=lambda: cancelled.append(True))
+    app._auto_clockout_time = _dt(2026, 7, 2, 17, 45, 0)
+
+    app._disarm_auto_clockout()
+
+    assert cancelled, "cancel() was not called on the timer"
+    assert app._auto_clockout_timer is None
+    assert app._auto_clockout_time is None
+
+
+def test_do_auto_clockout_success_disarms(monkeypatch):
+    monkeypatch.setattr(
+        tray_app, "perform_toggle",
+        lambda cfg: ClockResult(True, "OUT", True, "Clocked out"),
+    )
+    app = _make_app(monkeypatch)
+    app._auto_clockout_time = _dt(2026, 7, 2, 17, 45, 0)
+
+    app._do_auto_clockout()
+
+    assert app._auto_clockout_timer is None
+    assert app._auto_clockout_time is None
+
+
+def test_do_auto_clockout_failure_disarms(monkeypatch):
+    monkeypatch.setattr(
+        tray_app, "perform_toggle",
+        lambda cfg: ClockResult(False, None, False, "Login failed"),
+    )
+    app = _make_app(monkeypatch)
+    app._auto_clockout_time = _dt(2026, 7, 2, 17, 45, 0)
+
+    app._do_auto_clockout()
+
+    assert app._auto_clockout_timer is None
+    assert app._auto_clockout_time is None
+
+
+def test_manual_clockout_disarms_auto(monkeypatch):
+    monkeypatch.setattr(
+        tray_app, "perform_toggle",
+        lambda cfg: ClockResult(True, "OUT", True, "Clocked out"),
+    )
+    app = _make_app(monkeypatch)
+    cancelled = []
+    app._auto_clockout_timer = _SN(cancel=lambda: cancelled.append(True))
+    app._auto_clockout_time = _dt(2026, 7, 2, 17, 45, 0)
+
+    app._do_toggle()
+
+    assert app._auto_clockout_timer is None
+    assert app._auto_clockout_time is None

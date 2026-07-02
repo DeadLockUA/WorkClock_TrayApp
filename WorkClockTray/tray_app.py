@@ -91,6 +91,11 @@ class WorkClockApp:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(self._status_label, None, enabled=False),
             pystray.MenuItem(self._clockout_label, None, enabled=False, visible=self._clockout_visible),
+            pystray.MenuItem(
+                self._auto_clockout_label,
+                self._auto_clockout_clicked,
+                checked=self._auto_clockout_checked,
+            ),
             pystray.MenuItem("Settings", self._open_settings),
             pystray.MenuItem("Quit", self._quit),
         )
@@ -142,6 +147,56 @@ class WorkClockApp:
     def _auto_clockout_checked(self, _item) -> bool:
         return self._auto_clockout_time is not None
 
+    def _arm_auto_clockout(self, target: datetime) -> None:
+        if self._auto_clockout_timer is not None:
+            self._auto_clockout_timer.cancel()
+        delay = max(0.0, (target - datetime.now()).total_seconds())
+        self._auto_clockout_timer = threading.Timer(delay, self._do_auto_clockout)
+        self._auto_clockout_timer.daemon = True
+        self._auto_clockout_timer.start()
+        self._auto_clockout_time = target
+        self._refresh_menu()
+
+    def _disarm_auto_clockout(self) -> None:
+        if self._auto_clockout_timer is not None:
+            self._auto_clockout_timer.cancel()
+        self._auto_clockout_timer = None
+        self._auto_clockout_time = None
+        self._refresh_menu()
+
+    def _do_auto_clockout(self) -> None:
+        notify("Work Clock", "Auto clocking out...")
+        if not self._busy.acquire(blocking=False):
+            logger.warning("Auto clock-out skipped: action already in progress")
+            self._auto_clockout_timer = None
+            self._auto_clockout_time = None
+            self._refresh_menu()
+            return
+        try:
+            self.cfg = load_config(CONFIG_PATH)
+            result = perform_toggle(self.cfg)
+            if not result.success:
+                notify("Work Clock", f"Auto clock-out failed: {result.detail}")
+                logger.error("Auto clock-out failed: %s", result.detail)
+                return
+            now = datetime.now()
+            append_event(HISTORY_PATH, ClockEvent(now, result.action, "success"))
+            notify("Work Clock", f"Clocked {result.action} at {now.strftime('%H:%M')}")
+            logger.info("Auto clock-out success: %s at %s", result.action, now.isoformat())
+            self._last_status = ClockStatus(True, result.action, None, "auto")
+            self.reminder.cancel()
+        finally:
+            self._busy.release()
+            self._auto_clockout_timer = None
+            self._auto_clockout_time = None
+            self._refresh_menu()
+
+    def _auto_clockout_clicked(self, _icon, _item) -> None:
+        if self._auto_clockout_time is not None:
+            self._disarm_auto_clockout()
+        else:
+            threading.Thread(target=self._show_auto_clockout_dialog, daemon=True).start()
+
     def _toggle_menu_label(self, _item) -> str:
         if self._last_status and self._last_status.success and self._last_status.state:
             state = self._last_status.state
@@ -178,6 +233,10 @@ class WorkClockApp:
                 self._schedule_reminder(now)
             else:
                 self.reminder.cancel()
+                if self._auto_clockout_timer is not None:
+                    self._auto_clockout_timer.cancel()
+                self._auto_clockout_timer = None
+                self._auto_clockout_time = None
             self._refresh_menu()  # state changed -> update the tray labels
         finally:
             self._busy.release()
